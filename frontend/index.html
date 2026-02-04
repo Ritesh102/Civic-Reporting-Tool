@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Civic Reporter - For a Better City</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, sans-serif; max-width: 500px; margin: 2rem auto; padding: 1rem; }
+    label { display: block; margin-top: 1rem; font-weight: 500; }
+    input, select, textarea { width: 100%; padding: 0.5rem; margin-top: 0.25rem; border: 1px solid #ccc; border-radius: 4px; }
+    button { margin-top: 1rem; padding: 0.75rem 1.5rem; background: #2563eb; color: white; border: none; border-radius: 6px; cursor: pointer; }
+    button:hover { background: #1d4ed8; }
+    button:disabled { background: #94a3b8; cursor: not-allowed; }
+    .msg { margin-top: 1rem; padding: 0.75rem; border-radius: 6px; }
+    .success { background: #dcfce7; color: #166534; }
+    .error { background: #fee2e2; color: #991b1b; }
+    .info { background: #e0f2fe; color: #0369a1; }
+  </style>
+</head>
+<body>
+  <h1>Civic Issue Reporting</h1>
+  <p>Report local civic issues for Bangalore. Your location will be used to validate that the issue is within city limits.</p>
+  <p style="font-size:0.9rem;color:#64748b"><a href="internal.html">Government staff → Internal dashboard</a></p>
+
+  <form id="form" onsubmit="return submitTicket(event)">
+    <label for="concern">Concern Type</label>
+    <select id="concern" required>
+      <option value="">-- Select --</option>
+      <option value="Pothole">Pothole</option>
+      <option value="Streetlight">Streetlight</option>
+      <option value="Garbage">Garbage / Waste</option>
+      <option value="Water">Water Supply</option>
+      <option value="Drainage">Drainage</option>
+      <option value="Other">Other</option>
+    </select>
+
+    <label for="notes">Description / Notes</label>
+    <textarea id="notes" rows="3" placeholder="Describe the issue in detail..."></textarea>
+
+    <label for="userName">Your Name</label>
+    <input id="userName" type="text" required placeholder="Enter your name" />
+
+    <label for="contact">Contact (optional)</label>
+    <input id="contact" type="text" placeholder="Phone or email" />
+
+    <label style="margin-top:1.5rem">
+      <input type="checkbox" id="manualCoords" onchange="toggleManualCoords()" />
+      Use manual coordinates <span style="font-weight:400;color:#64748b">(if location unavailable)</span>
+    </label>
+    <div id="manualCoordsBox" style="display:none; margin-top:0.5rem; padding:1rem; background:#f8fafc; border-radius:6px">
+      <p style="margin:0 0 0.5rem 0; font-size:0.9rem; color:#64748b">Enter coordinates for testing. Example: Bangalore center (12.9716, 77.5946)</p>
+      <div style="display:flex; gap:0.5rem; flex-wrap:wrap">
+        <input id="lat" type="number" step="any" placeholder="Latitude" style="width:140px" />
+        <input id="lng" type="number" step="any" placeholder="Longitude" style="width:140px" />
+        <button type="button" onclick="setBangaloreCoords()" style="margin-top:0; background:#64748b">Use Bangalore</button>
+      </div>
+    </div>
+
+    <button type="submit" id="btn">Report Issue</button>
+  </form>
+
+  <div id="msg" class="msg" style="display:none"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+  <script>
+    const API_BASE = window.location.hostname === 'localhost' ? 'http://localhost:4000' : '';
+    const msgEl = document.getElementById('msg');
+    const btnEl = document.getElementById('btn');
+
+    function showMsg(text, type) {
+      msgEl.textContent = text;
+      msgEl.className = 'msg ' + type;
+      msgEl.style.display = 'block';
+    }
+
+    function toggleManualCoords() {
+      const box = document.getElementById('manualCoordsBox');
+      box.style.display = document.getElementById('manualCoords').checked ? 'block' : 'none';
+    }
+    function setBangaloreCoords() {
+      document.getElementById('lat').value = 12.9716;
+      document.getElementById('lng').value = 77.5946;
+    }
+
+    function getLocation() {
+      return new Promise((resolve, reject) => {
+        if (!navigator.geolocation) {
+          reject(new Error('Geolocation is not supported by your browser'));
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: true,
+          timeout: 10000,
+          maximumAge: 0
+        });
+      });
+    }
+
+    async function submitTicket(e) {
+      e.preventDefault();
+      btnEl.disabled = true;
+      const useManual = document.getElementById('manualCoords').checked;
+      if (!useManual) showMsg('Getting your location...', 'info');
+
+      try {
+        let lat, lng;
+        if (useManual) {
+          lat = parseFloat(document.getElementById('lat').value);
+          lng = parseFloat(document.getElementById('lng').value);
+          if (isNaN(lat) || isNaN(lng)) {
+            showMsg('Please enter valid latitude and longitude.', 'error');
+            btnEl.disabled = false;
+            return false;
+          }
+          showMsg('Submitting report...', 'info');
+        } else {
+          const pos = await getLocation();
+          lat = pos.coords.latitude;
+          lng = pos.coords.longitude;
+        }
+
+        const body = {
+          concern: document.getElementById('concern').value,
+          notes: document.getElementById('notes').value || undefined,
+          userName: document.getElementById('userName').value,
+          contact: document.getElementById('contact').value || undefined,
+          lat: lat,
+          lng: lng
+        };
+
+        showMsg('Submitting report...', 'info');
+        const res = await axios.post(API_BASE + '/api/v1/tickets', body);
+        showMsg('Success! Ticket ID: ' + res.data.ticketId, 'success');
+        document.getElementById('form').reset();
+        document.getElementById('manualCoords').checked = false;
+        document.getElementById('manualCoordsBox').style.display = 'none';
+      } catch (err) {
+        if (err.code === 1) {
+          showMsg('Location permission denied. Please allow location access to report issues.', 'error');
+        } else if (err.code === 2) {
+          showMsg('Location unavailable. Please check your device settings.', 'error');
+        } else if (err.code === 3) {
+          showMsg('Location request timed out. Please try again.', 'error');
+        } else if (err.response) {
+          const data = err.response.data;
+          const status = err.response.status;
+          if (status === 400 || status === 403 || status === 422) {
+            showMsg(data.error || data.message || 'Invalid submission. Please check your details.', 'error');
+          } else {
+            showMsg('Server error. Please try again later.', 'error');
+          }
+        } else {
+          showMsg(err.message || 'Something went wrong. Please try again.', 'error');
+        }
+      } finally {
+        btnEl.disabled = false;
+      }
+      return false;
+    }
+  </script>
+</body>
+</html>
