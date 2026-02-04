@@ -1,93 +1,147 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Internal - Civic Tickets</title>
-  <style>
-    * { box-sizing: border-box; }
-    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 1rem; }
-    .login { margin-bottom: 2rem; }
-    input, select, button { padding: 0.5rem; margin-right: 0.5rem; margin-bottom: 0.5rem; }
-    table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
-    th, td { padding: 0.5rem; text-align: left; border-bottom: 1px solid #e5e7eb; }
-    .error { color: #991b1b; }
-    .limited { background: #fef3c7; }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Internal - Civic Tickets</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: system-ui, sans-serif;
+            max-width: 900px;
+            margin: 2rem auto;
+            padding: 1rem;
+        }
+
+        .login {
+            margin-bottom: 2rem;
+        }
+
+        input, select, button {
+            padding: 0.5rem;
+            margin-right: 0.5rem;
+            margin-bottom: 0.5rem;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1rem;
+        }
+
+        th, td {
+            padding: 0.5rem;
+            text-align: left;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        .error {
+            color: #991b1b;
+        }
+
+        .limited {
+            background: #fef3c7;
+        }
+    </style>
 </head>
 <body>
-  <h1>Government Internal - Ticket Dashboard</h1>
-  <div class="login" id="login">
-    <label>Role:</label>
-    <select id="role">
-      <option value="OFFICER">Field Officer</option>
-      <option value="SUPERVISOR">Supervisor</option>
-    </select>
-    <button onclick="login()">Login</button>
-  </div>
-  <div id="dashboard" style="display:none">
-    <p>Logged in as <strong id="roleLabel"></strong> <button onclick="logout()">Logout</button></p>
-    <button onclick="loadTickets()">Refresh Tickets</button>
-    <div id="tableWrap"></div>
-  </div>
-  <div id="msg" class="error"></div>
+    <h1>Government Internal - Ticket Dashboard</h1>
+    <div class="login" id="login">
+        <label>Role:</label>
+        <select id="role">
+            <option value="OFFICER">Field Officer</option>
+            <option value="SUPERVISOR">Supervisor</option>
+        </select>
+        <button onclick="login()">Login</button>
+    </div>
+    <div id="dashboard" style="display:none">
+        <p>Logged in as <strong id="roleLabel"></strong> <button onclick="logout()">Logout</button></p>
+        <button onclick="loadTickets()">Refresh Tickets</button>
+        <div id="tableWrap"></div>
+    </div>
+    <div id="msg" class="error"></div>
 
-  <script>
-    const API_B = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
-      ? 'http://' + window.location.hostname + ':5000' : '/api-internal';
-    let token = localStorage.getItem('civic_token');
-    let role = localStorage.getItem('civic_role');
+    <script>
+        const API_B = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+            ? 'http://' + window.location.hostname + ':5000' : '/api-internal';
+        let token = localStorage.getItem('civic_token');
+        let role = localStorage.getItem('civic_role');
 
-    function showMsg(t) { document.getElementById('msg').textContent = t || ''; }
-    function login() {
-      const r = document.getElementById('role').value;
-      fetch(API_B + '/internal/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ role: r })
-      }).then(res => res.json()).then(data => {
-        if (data.token) {
-          token = data.token;
-          role = data.role;
-          localStorage.setItem('civic_token', token);
-          localStorage.setItem('civic_role', role);
-          document.getElementById('login').style.display = 'none';
-          document.getElementById('dashboard').style.display = 'block';
-          document.getElementById('roleLabel').textContent = role;
-          loadTickets();
-        } else showMsg(data.error || 'Login failed');
-      }).catch(() => showMsg('Cannot reach Service B. Is it running on port 5000?'));
-    }
-    function logout() {
-      token = role = null;
-      localStorage.removeItem('civic_token');
-      localStorage.removeItem('civic_role');
-      document.getElementById('login').style.display = 'block';
-      document.getElementById('dashboard').style.display = 'none';
-    }
-    function loadTickets() {
-      if (!token) return;
-      showMsg('');
-      fetch(API_B + '/internal/tickets', {
-        headers: { 'Authorization': 'Bearer ' + token }
-      }).then(res => res.json()).then(data => {
-        if (Array.isArray(data)) renderTable(data);
-        else showMsg(data.error || 'Failed to load');
-      }).catch(() => showMsg('Failed to load tickets'));
-    }
-    function renderTable(rows) {
-      const cols = Object.keys(rows[0] || {});
-      const html = '<table><thead><tr>' + cols.map(c => '<th>' + c + '</th>').join('') + '</tr></thead><tbody>' +
-        rows.map(r => '<tr class="' + (cols.length <= 4 ? 'limited' : '') + '">' + cols.map(c => '<td>' + (r[c] ?? '') + '</td>').join('') + '</tr>').join('') +
-        '</tbody></table>';
-      document.getElementById('tableWrap').innerHTML = rows.length ? html : '<p>No tickets yet.</p>';
-    }
-    if (token && role) {
-      document.getElementById('login').style.display = 'none';
-      document.getElementById('dashboard').style.display = 'block';
-      document.getElementById('roleLabel').textContent = role;
-      loadTickets();
-    }
-  </script>
+        function showMsg(t) { document.getElementById('msg').textContent = t || ''; }
+        function login() {
+            const r = document.getElementById('role').value;
+            fetch(API_B + '/internal/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ role: r })
+            }).then(res => res.json()).then(data => {
+                if (data.token) {
+                    token = data.token;
+                    role = data.role;
+                    localStorage.setItem('civic_token', token);
+                    localStorage.setItem('civic_role', role);
+                    document.getElementById('login').style.display = 'none';
+                    document.getElementById('dashboard').style.display = 'block';
+                    document.getElementById('roleLabel').textContent = role;
+                    loadTickets();
+                } else showMsg(data.error || 'Login failed');
+            }).catch(() => showMsg('Cannot reach Service B. Is it running on port 5000?'));
+        }
+        function logout() {
+            token = role = null;
+            localStorage.removeItem('civic_token');
+            localStorage.removeItem('civic_role');
+            document.getElementById('login').style.display = 'block';
+            document.getElementById('dashboard').style.display = 'none';
+        }
+        function loadTickets() {
+            if (!token) return;
+            showMsg('');
+            fetch(API_B + '/internal/tickets', {
+                headers: { 'Authorization': 'Bearer ' + token }
+            }).then(res => res.json()).then(data => {
+                if (Array.isArray(data)) renderTable(data);
+                else showMsg(data.error || 'Failed to load');
+            }).catch(() => showMsg('Failed to load tickets'));
+        }
+        function formatCell(col, val) {
+            if (col === 'timestamp' && (typeof val === 'number' || (typeof val === 'string' && /^\d+$/.test(val)))) {
+                const ms = typeof val === 'string' ? parseInt(val, 10) : val;
+                return new Date(ms).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'medium' });
+            }
+            return val ?? '';
+        }
+        // Display-only: map API/DB field names to friendly column headers (change here as needed)
+        const COLUMN_LABELS = {
+            id: 'Ticket ID',
+            concern: 'Concern',
+            notes: 'Notes',
+            userName: 'User Name',
+            contact: 'Contact',
+            lat: 'Latitude',
+            lng: 'Longitude',
+            area: 'Area',
+            timestamp: 'Date & time'
+        };
+        function colHeader(name) {
+            return COLUMN_LABELS[name] ?? name;
+        }
+        function renderTable(rows) {
+            const cols = Object.keys(rows[0] || {});
+            const html = '<table><thead><tr>' + cols.map(c => '<th>' + colHeader(c) + '</th>').join('') + '</tr></thead><tbody>' +
+                rows.map(r => '<tr class="' + (cols.length <= 4 ? 'limited' : '') + '">' + cols.map(c => '<td>' + formatCell(c, r[c]) + '</td>').join('') + '</tr>').join('') +
+                '</tbody></table>';
+            document.getElementById('tableWrap').innerHTML = rows.length ? html : '<p>No tickets yet.</p>';
+        }
+        if (token && role) {
+            document.getElementById('login').style.display = 'none';
+            document.getElementById('dashboard').style.display = 'block';
+            document.getElementById('roleLabel').textContent = role;
+            loadTickets();
+        }
+    </script>
 </body>
 </html>
